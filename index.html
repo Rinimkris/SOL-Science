@@ -128,6 +128,25 @@ a.payload-part:hover { border-color: #D16200; background: #fff7ed; }
 .solar-disc.halpha:after { content: ''; position: absolute; inset: 8%; border: 5px dotted #fecaca; border-radius: 50%; opacity: .8; }
 .safety-notice { background: #fff7ed; border: 2px solid #c2410c; color: #7c2d12; border-radius: 10px; padding: 14px; text-align: left; font-weight: bold; }
 
+/* ---------- Element spectroscopy explorer ---------- */
+.element-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 8px; margin: 10px 0 18px; }
+.element-tile { margin: 0; padding: 8px 4px; background: #eff6ff; color: #172554; border: 2px solid #bfdbfe; border-radius: 10px; line-height: 1.2; }
+.element-tile:hover { background: #dbeafe; }
+.element-tile.active { background: #172554; color: #fff; border-color: #D16200; }
+.element-tile .num { display: block; font-size: 11px; text-align: left; opacity: .8; }
+.element-tile .sym { display: block; font-size: 22px; font-weight: bold; }
+.element-tile .nm { display: block; font-size: 11px; }
+.tube-box { background: #101522; border-radius: 12px; padding: 22px 10px; margin: 10px 0; }
+.tube { position: relative; width: min(420px, 90%); height: 90px; margin: 0 auto; border: 2px solid #d7eaff; border-radius: 45px; background: #26364b; overflow: hidden; }
+.tube-glow { position: absolute; inset: 10px 30px; border-radius: 40px; transition: background .4s, box-shadow .4s; }
+.tube-symbol { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: bold; text-shadow: 0 0 8px #000; }
+.tube-electrode { position: absolute; top: 30px; width: 18px; height: 30px; background: #94a3b8; border-radius: 4px; }
+.tube-caption { color: #cbd5e1; font-size: 13px; margin-top: 10px; }
+.line-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.line-table th, .line-table td { border-bottom: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; }
+.line-table th { background: #172554; color: #fff; }
+.swatch { display: inline-block; width: 40px; height: 14px; border-radius: 4px; vertical-align: middle; box-shadow: 0 0 6px currentColor; }
+
 /* ---------- Phones and small screens ---------- */
 @media (max-width: 600px) {
   section { padding: 22px 12px; }
@@ -164,6 +183,7 @@ a.payload-part:hover { border-color: #D16200; background: #fff7ed; }
     <a href="#tracking" onclick="closeMenu()">3. Keep the Sun in View</a>
     <a href="#solar-views" onclick="closeMenu()">4. Compare Solar Views</a>
     <a href="#fabry" onclick="closeMenu()">5. Fabry–Perot</a>
+    <a href="#elements" onclick="closeMenu()">6. Element Spectra</a>
   </div>
 </nav>
 
@@ -248,6 +268,10 @@ a.payload-part:hover { border-color: #D16200; background: #fff7ed; }
     <a href="#fabry" class="card">
       <h3>5. Fabry-Perot Interferometer</h3>
       <p>Explore interference rings by changing mirror spacing, refractive index, angle and reflectivity.</p>
+    </a>
+    <a href="#elements" class="card">
+      <h3>6. Element Spectra</h3>
+      <p>Pick an element and see its glowing gas, its emission lines and how they line up with the Sun's spectrum.</p>
     </a>
   </div>
 </section>
@@ -595,6 +619,57 @@ a.payload-part:hover { border-color: #D16200; background: #fff7ed; }
         <li><span class="level">Advanced</span> <a class="read-btn" href="https://www.eso.org/public/teles-instr/technology/interferometry/" target="_blank" rel="noopener">ESO: Interferometry ↗</a> The same interference idea, used to combine light from several telescopes.</li>
       </ul>
     </div>
+  </div>
+
+  <button onclick="location.href='#activities'">Back to activities</button>
+</section>
+
+<!-- ================= ACTIVITY 6: ELEMENT SPECTROSCOPY EXPLORER ================= -->
+<section id="elements" class="activity">
+  <h2>6. Element Spectroscopy Explorer</h2>
+  <p>Every element gives out its own pattern of colours, like a barcode. This is how spectrometers such as SOLIS tell us what the Sun is made of.</p>
+
+  <div class="panel">
+    <h3>Choose an element</h3>
+    <div class="element-tiles" id="elementTiles" role="group" aria-label="Elements"></div>
+
+    <h4>1. Discharge tube</h4>
+    <div class="tube-box">
+      <div class="tube" aria-hidden="true">
+        <span class="tube-electrode" style="left:6px"></span>
+        <span class="tube-electrode" style="right:6px"></span>
+        <div class="tube-glow" id="tubeGlow"></div>
+        <div class="tube-symbol" id="tubeSymbol">H</div>
+      </div>
+      <div class="tube-caption">Illustrative glow. The real colour depends on pressure and excitation conditions.</div>
+    </div>
+
+    <h4>2. View through a spectroscope</h4>
+    <canvas id="scopeCanvas" width="600" height="130" aria-label="Bright emission lines on a dark background, as seen through a spectroscope"></canvas>
+    <p><small>A spectroscope spreads the light out. A gas lamp shows bright coloured lines on a dark background, not a full rainbow.</small></p>
+
+    <h4>3. Atomic emission spectrum</h4>
+    <canvas id="emissionCanvas" width="600" height="280" aria-label="Emission line positions with wavelength labels"></canvas>
+    <label><input type="checkbox" id="solarOverlay" onchange="showElement(currentElement)"> Compare with the Sun's dark absorption lines</label>
+
+    <div class="info" id="elementInfo" aria-live="polite"></div>
+
+    <h4>Emission wavelength data</h4>
+    <div style="overflow-x:auto">
+      <table class="line-table">
+        <thead><tr><th>Wavelength (nm)</th><th>Colour</th><th>Photon energy (eV)</th></tr></thead>
+        <tbody id="lineTableBody"></tbody>
+      </table>
+    </div>
+    <p><small>Photon energy from E = hc/&lambda;, which in handy units is E (eV) &asymp; 1240 / &lambda; (nm). Wavelengths are approximate teaching values; line strengths are not shown.</small></p>
+  </div>
+
+  <div class="panel">
+    <h3>Key ideas</h3>
+    <p><strong>Emission:</strong> electrons absorb energy and jump to higher energy levels. When they drop back down, they give out photons.</p>
+    <p><strong>Each line is one energy jump:</strong> the photon's wavelength is set by the energy gap, &Delta;E = hc/&lambda;. Bigger gap, shorter (bluer) wavelength.</p>
+    <p><strong>A fingerprint:</strong> every element has a different set of energy levels, so it has its own unique set of lines.</p>
+    <p><strong>Absorption:</strong> the same atoms in the Sun's cooler outer layers absorb these exact wavelengths, which makes the dark lines in the solar spectrum. Tick the box above to compare.</p>
   </div>
 
   <button onclick="location.href='#activities'">Back to activities</button>
@@ -1290,6 +1365,187 @@ function drawPeaks(d, n, angle, R) {
   ctx.stroke();
 }
 updateFabry();
+
+// =====================================================
+// ACTIVITY 6: ELEMENT SPECTROSCOPY EXPLORER
+// =====================================================
+var elements = {
+  Hydrogen:  { symbol: "H",  number: 1,  colour: "#ff5268", lines: [410.2, 434.0, 486.1, 656.3],
+               description: "Hydrogen has four prominent visible Balmer lines." },
+  Helium:    { symbol: "He", number: 2,  colour: "#ffb34d", lines: [447.1, 471.3, 492.2, 501.6, 587.6, 667.8, 706.5],
+               description: "Helium produces characteristic yellow, red, blue and violet lines." },
+  Lithium:   { symbol: "Li", number: 3,  colour: "#ff536e", lines: [460.3, 497.2, 610.4, 670.8],
+               description: "Lithium has a prominent red emission line at approximately 670.8 nm." },
+  Nitrogen:  { symbol: "N",  number: 7,  colour: "#718bff", lines: [391.4, 399.5, 410.0, 434.3, 486.1, 500.5, 568.0, 594.2, 616.8, 648.2],
+               description: "Nitrogen molecular emission can produce blue-violet light." },
+  Oxygen:    { symbol: "O",  number: 8,  colour: "#71a9ff", lines: [557.7, 630.0, 636.4, 645.6, 777.4],
+               description: "Oxygen has characteristic green and red visible emission lines." },
+  Neon:      { symbol: "Ne", number: 10, colour: "#ff493b", lines: [585.2, 588.2, 594.5, 603.0, 607.4, 609.6, 614.3, 616.4, 621.7, 626.6, 633.4, 638.3, 640.2, 650.7, 659.9, 667.8, 671.7, 692.9, 703.2],
+               description: "Neon has many orange-red emission lines." },
+  Sodium:    { symbol: "Na", number: 11, colour: "#ffd52e", lines: [568.3, 568.8, 589.0, 589.6, 615.4, 616.1],
+               description: "Sodium is recognised by its strong yellow doublet at 589.0 and 589.6 nm." },
+  Argon:     { symbol: "Ar", number: 18, colour: "#a58cff", lines: [696.5, 706.7, 714.7, 738.4, 750.4, 763.5, 772.4],
+               description: "Argon produces numerous red and near-infrared lines." },
+  Potassium: { symbol: "K",  number: 19, colour: "#b49aff", lines: [404.4, 404.7, 766.5, 769.9],
+               description: "Potassium has prominent violet and deep-red emission lines." },
+  Calcium:   { symbol: "Ca", number: 20, colour: "#ff9c52", lines: [422.7, 430.3, 443.5, 445.5, 526.2, 558.9, 612.2, 616.2, 643.9, 646.3],
+               description: "Calcium has a complex spectrum with violet, orange and red lines." },
+  Copper:    { symbol: "Cu", number: 29, colour: "#55e2a0", lines: [510.6, 515.3, 521.8, 570.0, 578.2],
+               description: "Copper emission can produce blue-green light." },
+  Mercury:   { symbol: "Hg", number: 80, colour: "#7bdbba", lines: [404.7, 435.8, 546.1, 577.0, 579.1],
+               description: "Mercury has characteristic violet, blue, green and yellow lines." }
+};
+
+// Main dark lines in the Sun's spectrum (Fraunhofer lines)
+var solarLines = [
+  { w: 393.4, name: "Ca II K" }, { w: 396.8, name: "Ca II H" }, { w: 430.8, name: "G band" },
+  { w: 486.1, name: "H-beta" }, { w: 517.3, name: "Mg b" }, { w: 527.0, name: "Fe" },
+  { w: 589.0, name: "Na D2" }, { w: 589.6, name: "Na D1" }, { w: 656.3, name: "H-alpha" },
+  { w: 686.7, name: "O₂ B (Earth)" }, { w: 759.4, name: "O₂ A (Earth)" }
+];
+
+var WMIN = 380, WMAX = 780;
+var currentElement = "Hydrogen";
+
+// Approximate colour of a wavelength (same method as the original Python version),
+// dimmed towards the edges of human vision
+function wavelengthRGB(w) {
+  var r, g, b;
+  if (w < 440)      { r = -(w - 440) / 60; g = 0; b = 1; }
+  else if (w < 490) { r = 0; g = (w - 440) / 50; b = 1; }
+  else if (w < 510) { r = 0; g = 1; b = -(w - 510) / 20; }
+  else if (w < 580) { r = (w - 510) / 70; g = 1; b = 0; }
+  else if (w < 645) { r = 1; g = -(w - 645) / 65; b = 0; }
+  else              { r = 1; g = 0; b = 0; }
+  var f = w < 420 ? 0.3 + 0.7 * (w - 380) / 40 : w > 700 ? 0.3 + 0.7 * (780 - w) / 80 : 1;
+  f = Math.max(0.3, Math.min(1, f));
+  function c(v) { return Math.round(255 * Math.max(0, Math.min(1, v)) * f); }
+  return "rgb(" + c(r) + "," + c(g) + "," + c(b) + ")";
+}
+function wToX(w, left, right) { return left + (w - WMIN) / (WMAX - WMIN) * (right - left); }
+
+function buildElementTiles() {
+  var box = document.getElementById("elementTiles");
+  Object.keys(elements).forEach(function (name) {
+    var e = elements[name];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "element-tile";
+    b.dataset.element = name;
+    b.setAttribute("aria-label", name);
+    b.innerHTML = '<span class="num">' + e.number + '</span><span class="sym">' + e.symbol + '</span><span class="nm">' + name + '</span>';
+    b.onclick = function () { showElement(name); };
+    box.appendChild(b);
+  });
+}
+
+function drawScope(e) {
+  var ctx = document.getElementById("scopeCanvas").getContext("2d");
+  var W = 600, left = 20, right = 580;
+  ctx.fillStyle = "#05070d"; ctx.fillRect(0, 0, W, 130);
+  // faint rainbow strip as a position guide
+  for (var x = left; x <= right; x++) {
+    ctx.fillStyle = wavelengthRGB(WMIN + (x - left) / (right - left) * (WMAX - WMIN));
+    ctx.globalAlpha = 0.15; ctx.fillRect(x, 92, 1, 8);
+  }
+  ctx.globalAlpha = 1;
+  // bright lines
+  e.lines.forEach(function (w) {
+    if (w < WMIN || w > WMAX) return;
+    var x = wToX(w, left, right), col = wavelengthRGB(w);
+    ctx.shadowColor = col; ctx.shadowBlur = 12;
+    ctx.fillStyle = col; ctx.fillRect(x - 1.5, 12, 3, 74);
+  });
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#cbd5e1"; ctx.font = "11px Arial"; ctx.textAlign = "center";
+  for (var t = 400; t <= 750; t += 50) ctx.fillText(t, wToX(t, left, right), 116);
+  ctx.fillText("nm", right - 8, 128);
+}
+
+function drawEmission(e, overlay) {
+  var ctx = document.getElementById("emissionCanvas").getContext("2d");
+  var W = 600, H = 280, left = 30, right = 585, top = 70, bottom = 240;
+  ctx.fillStyle = "#101522"; ctx.fillRect(0, 0, W, H);
+
+  // grid and axis
+  ctx.strokeStyle = "#ffffff22"; ctx.lineWidth = 1;
+  for (var t = 400; t <= 750; t += 50) { var gx = wToX(t, left, right); ctx.beginPath(); ctx.moveTo(gx, top - 10); ctx.lineTo(gx, bottom); ctx.stroke(); }
+  ctx.strokeStyle = "#607087"; ctx.beginPath(); ctx.moveTo(left, bottom); ctx.lineTo(right, bottom); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "12px Arial"; ctx.textAlign = "center";
+  for (t = 400; t <= 750; t += 50) ctx.fillText(t, wToX(t, left, right), bottom + 15);
+  ctx.fillText("Wavelength (nm)", (left + right) / 2, H - 6);
+
+  // optional solar absorption lines
+  if (overlay) {
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "#94a3b8"; ctx.fillStyle = "#94a3b8"; ctx.font = "10px Arial";
+    solarLines.forEach(function (s, i) {
+      var sx = wToX(s.w, left, right);
+      ctx.beginPath(); ctx.moveTo(sx, top - 10); ctx.lineTo(sx, bottom); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
+
+  // emission lines with labels (labels skipped where lines are too close to read; the table lists them all)
+  var lastLabelX = -100;
+  e.lines.forEach(function (w) {
+    if (w < WMIN || w > WMAX) return;
+    var x = wToX(w, left, right), col = wavelengthRGB(w);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x, bottom); ctx.lineTo(x, top); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, top, 3, 0, 2 * Math.PI); ctx.fillStyle = col; ctx.fill();
+    if (x - lastLabelX >= 10) {
+      ctx.save(); ctx.translate(x + 2, top - 6); ctx.rotate(-65 * Math.PI / 180);
+      ctx.fillStyle = "#fff"; ctx.font = "10px Arial"; ctx.textAlign = "left"; ctx.fillText(w.toFixed(1), 0, 0); ctx.restore();
+      lastLabelX = x;
+    }
+  });
+  ctx.lineWidth = 1;
+}
+
+function showElement(name) {
+  currentElement = name;
+  var e = elements[name];
+  var overlay = document.getElementById("solarOverlay").checked;
+
+  document.querySelectorAll(".element-tile").forEach(function (b) {
+    var on = b.dataset.element === name;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  // discharge tube glow
+  var glow = document.getElementById("tubeGlow");
+  glow.style.background = "radial-gradient(ellipse at center, #ffffffcc 0%, " + e.colour + " 45%, " + e.colour + "55 100%)";
+  glow.style.boxShadow = "0 0 30px 10px " + e.colour;
+  document.getElementById("tubeSymbol").textContent = e.symbol;
+
+  drawScope(e);
+  drawEmission(e, overlay);
+
+  // table
+  var rows = e.lines.map(function (w) {
+    return "<tr><td>" + w.toFixed(1) + "</td><td><span class='swatch' style='background:" + wavelengthRGB(w) + ";color:" + wavelengthRGB(w) + "'></span></td><td>" + (1239.84 / w).toFixed(2) + "</td></tr>";
+  });
+  document.getElementById("lineTableBody").innerHTML = rows.join("");
+
+  // explanation (+ matches with the Sun if the overlay is on)
+  var html = "<strong>" + name + " (" + e.symbol + "), atomic number " + e.number + "</strong><br>" + e.description +
+             "<br>Number of visible lines shown: " + e.lines.length + ".";
+  if (overlay) {
+    var matches = [];
+    e.lines.forEach(function (w) {
+      solarLines.forEach(function (s) { if (Math.abs(s.w - w) <= 0.6) matches.push(w.toFixed(1) + " nm (" + s.name + ")"); });
+    });
+    html += "<br><br><strong>Matches with the Sun's dark lines (dashed):</strong> " +
+      (matches.length ? matches.join(", ") + ". This element's atoms in the Sun's atmosphere absorb these wavelengths."
+                      : "none of the main lines shown here. That doesn't mean the element is absent from the Sun; only the strongest solar lines are marked.");
+  }
+  document.getElementById("elementInfo").innerHTML = html;
+}
+
+buildElementTiles();
+showElement("Hydrogen");
+
 </script>
 
 </body>
